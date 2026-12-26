@@ -1,0 +1,40 @@
+[
+  {
+    "id": "baseline",
+    "scenario": {
+      "events": [
+        {
+          "action": "add",
+          "title": "Design"
+        },
+        {
+          "action": "add",
+          "title": "Implement"
+        },
+        {
+          "action": "toggle",
+          "index": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "repeat",
+    "scenario": {
+      "events": [
+        {
+          "action": "add",
+          "title": "Design"
+        },
+        {
+          "action": "add",
+          "title": "Implement"
+        },
+        {
+          "action": "toggle",
+          "index": 0
+        }
+      ]
+    }
+  }
+]
