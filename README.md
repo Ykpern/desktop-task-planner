@@ -1,12 +1,61 @@
 # Desktop Task Planner
 
-[![Tests](https://github.com/Ykpern/desktop-task-planner/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/desktop-task-planner/actions/workflows/tests.yml)
-
 A task list becomes more useful when changes are recorded instead of only retaining its current state. This planner demonstrates simple task management plus an event-based completion history.
 
-## How it works
+[![Tests](https://github.com/Ykpern/desktop-task-planner/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/desktop-task-planner/actions/workflows/tests.yml)
+
+## Run the application
+
+**Runtime:** Python 3.12; no external Python packages required.
+
+```sh
+git clone https://github.com/Ykpern/desktop-task-planner.git
+cd desktop-task-planner
+python report_cli.py --input examples/scenario.json --output report.json
+```
+
+The report prints to stdout; `--output` also saves JSON.
+
+## A two-task planning session
+
+The example adds Design and Implement, then toggles Design. Completion rises to one half; Implement remains open and the journal records one completed task.
+
+- Core completion result: `0.5` (`completion`)
+- Current open task titles: `["Implement"]` (`engineering_analysis.open`)
+- Completed task count: `1` (`engineering_analysis.completed`)
+
+Input from [`examples/scenario.json`](examples/scenario.json):
+
+```json
+{
+  "events": [
+    {
+      "action": "add",
+      "title": "Design"
+    },
+    {
+      "action": "add",
+      "title": "Implement"
+    },
+    {
+      "action": "toggle",
+      "index": 0
+    }
+  ]
+}
+```
+
+`events` contains actions such as `add` with a title and `toggle` with a zero-based task index.
+
+## Try it yourself
+
+Add three tasks, finish one and reopen another. Check how the journal changes without changing creation order.
+
+## Task state versus a change journal
 
 The task model adds and toggles records. The planner session replays events and derives completion status at every step. The independent journal records creation and completion sequence indices and calculates elapsed event steps, distinguishing open work from completed work.
+
+Sequence indices provide a deterministic history even without a clock. Reopening an item must change its completion status without rebasing the event at which it was created.
 
 ### Task event journal
 
@@ -29,131 +78,51 @@ flowchart TD
     I --> K["Journal, open tasks and mean completion"]
 ```
 
-## Getting started
+## Implementation entry points
 
-**Requirements:** Python 3.12 (CI version). The repository has no third-party package installation step.
+- [`task_model.py`](task_model.py) — Replay add and toggle. Code: `add`, `toggle`, `run`.
+- [`planner_session.py`](planner_session.py) — Open tasks and completion metrics (scenario orchestration). Code: `base_run`, `run`.
+- [`completion_journal.py`](completion_journal.py) — Build completion journal. Code: `Task`, `replay`, `analyze`.
 
-```sh
-git clone https://github.com/Ykpern/desktop-task-planner.git
-cd desktop-task-planner
-```
+<details>
+<summary>Open the local workbench — optional local interfaces</summary>
 
-Run the complete example without starting a server:
-
-```sh
-python report_cli.py --input examples/scenario.json --output report.json
-```
-
-For the interactive workbench, start the local service:
+[`server.py`](server.py) and [`dashboard/`](dashboard/) provide the local editor:
 
 ```sh
 python server.py --port 8000
 ```
 
-Visit <http://127.0.0.1:8000>. The page loads a sample scenario, lets you edit its JSON, sends it to the local workflow and displays the returned report. Use the export feature to save a JSON result.
+Open <http://127.0.0.1:8000>; edit, run and export JSON.
 
-## Input and sample results
-
-`events` contains actions such as `add` with a title and `toggle` with a zero-based task index.
-
-| Field | Shape in the fixture |
-| --- | --- |
-| `events` | array (3 items; object) |
-
-The shipped input in `examples/scenario.json` is reproduced below.
-
-```json
-{
-  "events": [
-    {
-      "action": "add",
-      "title": "Design"
-    },
-    {
-      "action": "add",
-      "title": "Implement"
-    },
-    {
-      "action": "toggle",
-      "index": 0
-    }
-  ]
-}
-```
-
-### What to look for in the report
-
-The values below come from an actual local run of the shipped fixture. Arrays and long objects are summarized where necessary; the full command output contains every field. Timings, random IDs or platform-dependent measurements can vary.
-
-| Result field | Meaning | Sample result |
-| --- | --- | --- |
-| `completion` | Core completion result | `0.5` |
-| `engineering_analysis.open` | Current open task titles | `["Implement"]` |
-| `engineering_analysis.completed` | Completed task count | `1` |
-
-The `engineering_analysis` section comes from `completion_journal.py`. It uses the assumptions described in the implementation notes above.
-
-### Experiment
-
-Add three tasks, finish one and reopen another. Check how the journal changes without changing creation order.
-
-## Repository map
-
-| File or directory | Responsibility |
-| --- | --- |
-| [`task_model.py`](task_model.py) | Replay add and toggle. |
-| [`planner_session.py`](planner_session.py) | Parse the current scenario and assemble the primary and independent reports. |
-| [`completion_journal.py`](completion_journal.py) | Build completion journal. |
-| [`examples/scenario.json`](examples/scenario.json) | Reproducible input used by the report and tests. |
-| `report_cli.py` | Offline JSON entry point, validation and optional atomic report output. |
-| `server.py` | Loopback HTTP API and static workbench assets. |
-| `client.py` | Local HTTP client with JSON responses and structured errors. |
-| `batch_runner.py` / `examples/batch.json` | Bounded concurrent execution and its runnable input. |
-| `dashboard/` | HTML, CSS and JavaScript for the scenario editor and report view. |
-| `test_*` | Standalone core tests plus scenario, analysis and integration verification. |
-| `.github/workflows/tests.yml` | CI commands for the repository. |
-
-## Local API and batch execution
-
-The service listens on loopback; it is for development rather than public deployment. While the server is running, the Python client can execute the same scenario through HTTP:
+In another terminal, run the [client](client.py) or [batch runner](batch_runner.py):
 
 ```sh
 python client.py --port 8000 --input examples/scenario.json --output report.json
+python batch_runner.py examples/batch.json --workers 2
 ```
 
-| Method | Endpoint | Behavior |
-| --- | --- | --- |
-| `GET` | `/api/info` | Project title and request-size metadata. |
-| `GET` | `/api/scenario` | Complete sample scenario. |
-| `POST` | `/api/run` | Accept one JSON scenario and return its report. |
-| `POST` | `/api/batch` | Accept `{ "items": [...], "workers": 2 }` and return ordered per-scenario results. |
+- Read: `GET /api/info`, `GET /api/scenario`
+- Execute: `POST /api/run`, `POST /api/batch` (body: `{"items": [...], "workers": 2}`)
+- Batch: ID + scenario per entry; 16 items, 4 workers maximum. Ordered results, isolated failures, successful-input SHA-256 fingerprints.
 
-Example of an equivalent request in PowerShell (with the server running):
+Raw HTTP request in PowerShell:
 
 ```powershell
 curl.exe -s -H "Content-Type: application/json" --data-binary "@examples/scenario.json" http://127.0.0.1:8000/api/run
 ```
 
-Run several scenarios locally without HTTP:
+These interfaces bind to loopback for local experimentation.
 
-```sh
-python batch_runner.py examples/batch.json --workers 2
-```
+</details>
 
-Each batch entry includes a unique ID and a scenario object. The batch runner accepts up to sixteen scenarios and four workers, preserves input order, isolates invalid entries and includes a SHA-256 fingerprint of each successful input. No report is written unless an output path is explicitly requested.
+## What this prototype does not provide
 
-## Tests
+Completion duration is measured in event steps, not wall-clock time. The local desktop interface does not provide multi-user synchronization.
 
-The scenario and `completion_journal.py` tests check sample-specific behavior, the merged report and preservation of the input. Server and client tests make real loopback HTTP requests; the batch tests cover bounded execution, order and failure isolation.
+## Automated checks
 
-A regression check from [`test_completion_journal.py`](test_completion_journal.py) pins the following sample expectations (excerpt):
-
-```python
-self.assertEqual(report['completed'], 1)
-self.assertEqual(report['open'], ['Implement'])
-```
-
-Run the same standalone test scripts configured in GitHub Actions:
+Commands in [GitHub Actions](.github/workflows/tests.yml):
 
 ```sh
 python test_task_model.py
@@ -164,6 +133,9 @@ python test_client.py
 python test_batch_runner.py
 ```
 
-## Scope and trade-offs
+[`test_completion_journal.py`](test_completion_journal.py) checks the sample invariants, including:
 
-Completion duration is measured in event steps, not wall-clock time. The local desktop interface does not provide multi-user synchronization.
+```python
+self.assertEqual(report['completed'], 1)
+self.assertEqual(report['open'], ['Implement'])
+```
