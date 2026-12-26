@@ -1,0 +1,16 @@
+{
+  "events": [
+    {
+      "action": "add",
+      "title": "Design"
+    },
+    {
+      "action": "add",
+      "title": "Implement"
+    },
+    {
+      "action": "toggle",
+      "index": 0
+    }
+  ]
+}
