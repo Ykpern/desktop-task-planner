@@ -8,20 +8,26 @@ A task list becomes more useful when changes are recorded instead of only retain
 
 The task model adds and toggles records. The planner session replays events and derives completion status at every step. The independent journal records creation and completion sequence indices and calculates elapsed event steps, distinguishing open work from completed work.
 
+### Task event journal
+
+The task history records completion by event index, distinguishing open tasks and completed tasks rather than measuring real elapsed time.
+
 ```mermaid
 flowchart TD
-    A["Task actions"]
-    B["Replay add and toggle"]
-    C["Build completion journal"]
-    D["Open tasks and completion metrics"]
-    A --> B
-    A --> C
-    B --> D
-    C --> D
-    D --> E["CLI or local HTTP response"]
+    A["Start empty task list"] --> B{"Next planner event?"}
+    B -->|No| H["Separate open and completed tasks"]
+    B -->|Yes| C{"Action type"}
+    C -->|Add| D["Validate title and record creation index"]
+    C -->|Toggle| E{"Task currently completed?"}
+    E -->|Yes| F["Clear completion index"]
+    E -->|No| G["Set completion index"]
+    D --> J["Append completed-count journal entry"]
+    F --> J
+    G --> J
+    J --> B
+    H --> I["Compute completion steps"]
+    I --> K["Journal, open tasks and mean completion"]
 ```
-
-The two branches use the same input. `completion_journal.py` contributes its own findings to the report assembled by `planner_session.py`, so the results can be inspected side by side.
 
 ## Getting started
 
